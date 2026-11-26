@@ -1,7 +1,7 @@
-# Entorno virtual (pesa mucho y es local)
+# Entorno virtual
 .venv/
 
-# Carpetas de datos locales (no queremos subir nuestros logs ni cuarentena)
+# Carpetas de datos locales
 quarantine/
 logs/
 data/malicious_hashes.txt
