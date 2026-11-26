@@ -1,0 +1,39 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PrivacyGuardUI.SettingsWindow"
+        Title="Ajustes - Privacy Guard" Height="550" Width="500"
+        Background="#0B0910" WindowStartupLocation="CenterOwner"
+        SystemDecorations="None" PointerPressed="Window_PointerPressed">
+    <Border BorderBrush="#9D4EDD" BorderThickness="2" CornerRadius="10" Padding="20">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Text="⚙️ Ajustes de la Aplicación" Foreground="#9D4EDD" FontSize="20" FontWeight="Bold" Margin="0,0,0,20"/>
+            <ScrollViewer Grid.Row="1">
+                <StackPanel>
+                    <TextBlock Text="Idioma:" Foreground="White" FontSize="14" Margin="0,10,0,5"/>
+                    <ComboBox x:Name="CmbIdioma" HorizontalAlignment="Stretch" SelectionChanged="CmbIdioma_SelectionChanged">
+                        <ComboBoxItem>Español (LatAm)</ComboBoxItem>
+                        <ComboBoxItem>Español (España)</ComboBoxItem>
+                        <ComboBoxItem>English (US)</ComboBoxItem>
+                        <ComboBoxItem>English (UK)</ComboBoxItem>
+                        <ComboBoxItem>Português (Brasil)</ComboBoxItem>
+                        <ComboBoxItem>Русский</ComboBoxItem>
+                    </ComboBox>
+                    <TextBlock Text="Fondo de Pantalla (Imagen o GIF):" Foreground="White" FontSize="14" Margin="0,20,0,5"/>
+                    <Button Content="🖼️ Elegir Fondo" HorizontalAlignment="Stretch" Background="#9D4EDD" Foreground="White" Click="BtnSelectBg_Click"/>
+                    <TextBlock x:Name="TxtBgPath" Text="Ninguno seleccionado" Foreground="Gray" FontSize="11" Margin="0,5,0,0"/>
+                    <Button Content="❌ Quitar Fondo" HorizontalAlignment="Stretch" Background="Transparent" BorderBrush="#D90429" BorderThickness="1" Foreground="#D90429" Margin="0,5,0,0" Click="BtnRemoveBg_Click"/>
+                    <TextBlock Text="Color Principal (Botones):" Foreground="White" FontSize="14" Margin="0,20,0,5"/>
+                    <TextBox x:Name="TxtColor" Text="#9D4EDD" HorizontalAlignment="Stretch"/>
+                    <TextBlock Text="Opacidad de la Ventana (Cristal):" Foreground="White" FontSize="14" Margin="0,20,0,5"/>
+                    <Slider x:Name="SldOpacity" Minimum="0.3" Maximum="1.0" ValueChanged="SldOpacity_ValueChanged" />
+                </StackPanel>
+            </ScrollViewer>
+            <Button Grid.Row="2" Content="Guardar y Cerrar" HorizontalAlignment="Right" Width="150" Height="35" Background="#9D4EDD" Foreground="White" Click="BtnClose_Click" Margin="0,10,0,0"/>
+        </Grid>
+    </Border>
+</Window>
