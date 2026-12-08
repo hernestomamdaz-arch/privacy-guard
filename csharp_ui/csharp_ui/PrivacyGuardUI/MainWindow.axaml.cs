@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
@@ -19,6 +20,8 @@ namespace PrivacyGuardUI
         public string Fecha { get; set; } = "";
         public string Titulo { get; set; } = "";
         public string Detalle { get; set; } = "";
+        public string Tipo { get; set; } = "";
+        public string Pid { get; set; } = "0";
     }
 
     public partial class MainWindow : Window
@@ -26,6 +29,21 @@ namespace PrivacyGuardUI
         private static readonly HttpClient client = new HttpClient();
         private string apiUrl = "http://127.0.0.1:5000/api";
         private ObservableCollection<LogEvento> listaLogs = new ObservableCollection<LogEvento>();
+
+        // La API devuelve las claves en minusculas ("fecha", "titulo"...).
+        private static readonly JsonSerializerOptions jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+
+        // Token que crea el motor (api_server.py) en la carpeta de datos del usuario.
+        private static string LeerToken()
+        {
+            try
+            {
+                string carpeta = OperatingSystem.IsWindows() ? "PrivacyGuard" : "privacy_guard";
+                string ruta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), carpeta, "api_token");
+                return File.Exists(ruta) ? File.ReadAllText(ruta).Trim() : "";
+            }
+            catch { return ""; }
+        }
 
         public MainWindow()
         {
@@ -117,15 +135,19 @@ namespace PrivacyGuardUI
             try
             {
                 var statusResponse = await client.GetStringAsync($"{apiUrl}/status");
-                var status = JsonDocument.Parse(statusResponse).RootElement.GetProperty("active").GetBoolean();
+                var statusRoot = JsonDocument.Parse(statusResponse).RootElement;
+                var status = statusRoot.GetProperty("active").GetBoolean();
                 var logsResponse = await client.GetStringAsync($"{apiUrl}/logs");
-                var logs = JsonSerializer.Deserialize<LogEvento[]>(logsResponse);
+                var logs = JsonSerializer.Deserialize<LogEvento[]>(logsResponse, jsonOptions);
+                int amenazas = 0;
+                if (statusRoot.TryGetProperty("threats", out var t)) amenazas = t.GetInt32();
+                else if (logs != null) foreach (var l in logs) if (l.Tipo is "Amenaza" or "Ransomware" or "Proceso") amenazas++;
 
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     TxtStatus.Text = status ? "ACTIVA 🟢" : "DETENIDA 🔴";
                     TxtStatus.Foreground = status ? Brushes.SpringGreen : Brushes.Red;
-                    TxtThreats.Text = logs?.Length.ToString() ?? "0";
+                    TxtThreats.Text = amenazas.ToString();
                     TxtApiMsg.Text = "✅ Conectado al motor de Python.";
                     
                     listaLogs.Clear();
@@ -159,18 +181,33 @@ namespace PrivacyGuardUI
             while (true) { await FetchData(); await Task.Delay(3000); }
         }
 
-        private async void BtnStart_Click(object? sender, RoutedEventArgs e)
-        {
-            TxtApiMsg.Text = "Enviando orden de activación...";
-            var data = new StringContent("{\"action\": \"start\"}", Encoding.UTF8, "application/json");
-            await client.PostAsync($"{apiUrl}/toggle", data);
-        }
+        private async void BtnStart_Click(object? sender, RoutedEventArgs e) => await EnviarToggle("start", "Enviando orden de activación...");
 
-        private async void BtnStop_Click(object? sender, RoutedEventArgs e)
+        private async void BtnStop_Click(object? sender, RoutedEventArgs e) => await EnviarToggle("stop", "Enviando orden de detención...");
+
+        private async Task EnviarToggle(string accion, string mensaje)
         {
-            TxtApiMsg.Text = "Enviando orden de detención...";
-            var data = new StringContent("{\"action\": \"stop\"}", Encoding.UTF8, "application/json");
-            await client.PostAsync($"{apiUrl}/toggle", data);
+            TxtApiMsg.Text = mensaje;
+            try
+            {
+                var req = new HttpRequestMessage(HttpMethod.Post, $"{apiUrl}/toggle")
+                {
+                    Content = new StringContent($"{{\"action\": \"{accion}\"}}", Encoding.UTF8, "application/json")
+                };
+                req.Headers.Add("X-PG-Token", LeerToken());
+                var resp = await client.SendAsync(req);
+                if (!resp.IsSuccessStatusCode)
+                {
+                    var cuerpo = await resp.Content.ReadAsStringAsync();
+                    TxtApiMsg.Text = $"⚠️ El motor rechazó la orden ({(int)resp.StatusCode}): {cuerpo}";
+                    return;
+                }
+                await FetchData();
+            }
+            catch (Exception ex)
+            {
+                TxtApiMsg.Text = $"⚠️ No se pudo contactar con el motor: {ex.Message}";
+            }
         }
     }
 }

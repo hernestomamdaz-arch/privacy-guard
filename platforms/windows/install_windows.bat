@@ -3,9 +3,6 @@ echo ========================================================
 echo    Instalando Privacy Guard en Windows 10/11...
 echo ========================================================
 
-echo [*] Anadiendo exclusiones de seguridad...
-powershell -Command "Add-MpPreference -ExclusionPath '%~dp0'"
-
 set "INSTALL_DIR=%LOCALAPPDATA%\PrivacyGuard"
 echo [*] Instalando en %INSTALL_DIR%...
 mkdir "%INSTALL_DIR%"

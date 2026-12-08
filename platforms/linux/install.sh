@@ -22,12 +22,15 @@ python3 -m venv "$VENV_DIR"
 source "$VENV_DIR/bin/activate"
 pip install --upgrade pip
 pip install -r "$PROJECT_DIR/requirements.txt"
-pip install pybind11
 
 echo "[*] Compilando motores nativos (C y C++)..."
 cd "$PROJECT_DIR"
-c++ -O3 -Wall -shared -std=c++11 -fPIC $(python -m pybind11 --includes) native_engine/engine_core.cpp -o native_engine/engine_core$(python-config --extension-suffix)
+c++ -O3 -Wall -shared -std=c++11 -fPIC $(python -m pybind11 --includes) native_engine/engine_core.cpp -o "native_engine/engine_core$(python -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')"
 gcc -O3 -shared -fPIC native_engine/file_parser.c -o native_engine/libparser.so
+
+if [ ! -f "$PROJECT_DIR/config.json" ]; then
+    cp "$PROJECT_DIR/config.example.json" "$PROJECT_DIR/config.json"
+fi
 
 echo "[*] Registrando servicio en segundo plano..."
 mkdir -p "$HOME/.config/systemd/user"
