@@ -1,0 +1,12 @@
+{
+    "mostrar_cuarentena": true,
+    "mostrar_plugins": true,
+    "idioma": "es_latam",
+    "rutas_extra": [],
+    "fondo_ruta": "",
+    "color_primario": "#9D4EDD",
+    "color_bg": "#0B0910",
+    "fondo_estilo": "normal",
+    "fondo_opacidad": 1.0,
+    "ventana_opacidad": 1.0
+}

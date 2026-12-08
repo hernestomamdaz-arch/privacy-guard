@@ -12,3 +12,21 @@ __pycache__/
 
 # Archivos del sistema
 .DS_Store
+
+# Datos y configuracion local del usuario (no subir: contienen rutas personales)
+config.json
+privacy_guard.db
+whitelist.txt
+csharp_ui/**/ui_config.json
+
+# Artefactos de compilacion
+build/
+dist/
+**/bin/
+**/obj/
+*.so
+*.pyd
+*.dll
+*.exe
+labs/buffer_overflow/vulnerable
+labs/buffer_overflow/seguro
