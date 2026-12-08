@@ -31,20 +31,7 @@ namespace PrivacyGuardUI
         private string apiUrl = "http://127.0.0.1:5000/api";
         private ObservableCollection<LogEvento> listaLogs = new ObservableCollection<LogEvento>();
 
-        // La API devuelve las claves en minusculas ("fecha", "titulo"...).
-        private static readonly JsonSerializerOptions jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
 
-        // Token que crea el motor (api_server.py) en la carpeta de datos del usuario.
-        private static string LeerToken()
-        {
-            try
-            {
-                string carpeta = OperatingSystem.IsWindows() ? "PrivacyGuard" : "privacy_guard";
-                string ruta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), carpeta, "api_token");
-                return File.Exists(ruta) ? File.ReadAllText(ruta).Trim() : "";
-            }
-            catch { return ""; }
-        }
 
         public MainWindow()
         {
@@ -147,16 +134,83 @@ namespace PrivacyGuardUI
             Task.Run(async () => await FetchData()); 
         }
 
-        private void BtnQuarantine_Click(object? sender, RoutedEventArgs e)
+        // Ventana de cuarentena: lista real desde el motor, con restaurar y borrar.
+        private async void BtnQuarantine_Click(object? sender, RoutedEventArgs e)
         {
-            var qWindow = new Window { Title = "Cuarentena", Width = 400, Height = 300, Background = new SolidColorBrush(Color.Parse("#1A1423")), Content = new TextBlock { Text = "📁 Archivos en Cuarentena\n\n(Próximamente)", Foreground = Brushes.White, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextAlignment = TextAlignment.Center } };
-            qWindow.ShowDialog(this);
+            var lista = new StackPanel { Spacing = 6 };
+            var win = new Window
+            {
+                Title = "Cuarentena", Width = 620, Height = 460,
+                Background = new SolidColorBrush(Color.Parse("#1A1423")),
+                Content = new DockPanel
+                {
+                    Margin = new Thickness(16),
+                    Children =
+                    {
+                        new TextBlock { Text = "📁 Archivos en Cuarentena", Foreground = Brushes.White, FontSize = 20, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 12), [DockPanel.DockProperty] = Dock.Top },
+                        new ScrollViewer { Content = lista }
+                    }
+                }
+            };
+            async Task Recargar()
+            {
+                lista.Children.Clear();
+                ArchivoCuarentena[]? items = null;
+                try { items = await ApiClient.Cuarentena(); }
+                catch { lista.Children.Add(Texto("⚠️ El motor no está encendido.", Brushes.Orange)); return; }
+                if (items == null || items.Length == 0) { lista.Children.Add(Texto("No hay archivos bloqueados.", Brushes.Gray)); return; }
+                foreach (var it in items)
+                {
+                    var estado = Texto("", Brushes.Orange);
+                    var btnRest = new Button { Content = "Restaurar", Background = Brushes.SeaGreen, Foreground = Brushes.White };
+                    var btnDel = new Button { Content = "🗑️ Borrar", Background = Brushes.Firebrick, Foreground = Brushes.White };
+                    btnRest.Click += async (_, _) =>
+                    {
+                        var r = await ApiClient.Restaurar(it.File);
+                        if (r.Success) await Recargar(); else estado.Text = $"⚠️ {r.Error}";
+                    };
+                    btnDel.Click += async (_, _) =>
+                    {
+                        var r = await ApiClient.Borrar(it.File);
+                        if (r.Success) await Recargar(); else estado.Text = $"⚠️ {r.Error}";
+                    };
+                    lista.Children.Add(new Border
+                    {
+                        BorderBrush = new SolidColorBrush(Color.Parse("#2D1F42")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(10),
+                        Child = new StackPanel
+                        {
+                            Spacing = 4,
+                            Children =
+                            {
+                                Texto($"📄 {System.IO.Path.GetFileName(it.Original_Path)}", Brushes.White, true),
+                                Texto($"{it.Reason}  ·  {it.Original_Path}", Brushes.Gray),
+                                new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Children = { btnRest, btnDel } },
+                                estado
+                            }
+                        }
+                    });
+                }
+            }
+            await Recargar();
+            await win.ShowDialog(this);
         }
 
-        private void BtnPlugins_Click(object? sender, RoutedEventArgs e)
+        private static TextBlock Texto(string t, IBrush color, bool negrita = false) =>
+            new TextBlock { Text = t, Foreground = color, TextWrapping = TextWrapping.Wrap, FontWeight = negrita ? FontWeight.Bold : FontWeight.Normal };
+
+        // Reglas de deteccion (YARA) cargadas por el motor.
+        private async void BtnPlugins_Click(object? sender, RoutedEventArgs e)
         {
-            var pWindow = new Window { Title = "Plugins", Width = 500, Height = 400, Background = new SolidColorBrush(Color.Parse("#1A1423")), Content = new StackPanel { Margin = new Thickness(20), Children = { new TextBlock { Text = "🔌 Extensiones y Plugins", Foreground = Brushes.White, FontSize = 20, FontWeight = FontWeight.Bold, Margin = new Thickness(0,0,0,20) }, new TextBlock { Text = "Plugins cargados desde /plugins:", Foreground = Brushes.Gray }, new TextBlock { Text = "✅ detector_password", Foreground = Brushes.SpringGreen, Margin = new Thickness(0,10,0,0) } } } };
-            pWindow.ShowDialog(this);
+            var panel = new StackPanel { Margin = new Thickness(20), Spacing = 6 };
+            panel.Children.Add(new TextBlock { Text = "🔌 Reglas de detección", Foreground = Brushes.White, FontSize = 20, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 0, 12) });
+            try
+            {
+                var reglas = await ApiClient.Reglas() ?? Array.Empty<string>();
+                panel.Children.Add(Texto($"{reglas.Length} reglas YARA cargadas en el motor:", Brushes.Gray));
+                foreach (var r in reglas) panel.Children.Add(Texto($"✅ {r}", Brushes.SpringGreen));
+            }
+            catch { panel.Children.Add(Texto("⚠️ El motor no está encendido.", Brushes.Orange)); }
+            await new Window { Title = "Reglas", Width = 500, Height = 420, Background = new SolidColorBrush(Color.Parse("#1A1423")), Content = new ScrollViewer { Content = panel } }.ShowDialog(this);
         }
 
         private void BtnSettings_Click(object? sender, RoutedEventArgs e)
@@ -169,21 +223,17 @@ namespace PrivacyGuardUI
         {
             try
             {
-                var statusResponse = await client.GetStringAsync($"{apiUrl}/status");
-                var statusRoot = JsonDocument.Parse(statusResponse).RootElement;
-                var status = statusRoot.GetProperty("active").GetBoolean();
-                var logsResponse = await client.GetStringAsync($"{apiUrl}/logs");
-                var logs = JsonSerializer.Deserialize<LogEvento[]>(logsResponse, jsonOptions);
-                int amenazas = 0;
-                if (statusRoot.TryGetProperty("threats", out var t)) amenazas = t.GetInt32();
-                else if (logs != null) foreach (var l in logs) if (l.Tipo is "Amenaza" or "Ransomware" or "Proceso") amenazas++;
+                var est = await ApiClient.Estado();
+                var status = est?.Active ?? false;
+                var amenazas = est?.Threats ?? 0;
+                var logs = await ApiClient.Logs();
 
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     TxtStatus.Text = status ? "ACTIVA 🟢" : "DETENIDA 🔴";
                     TxtStatus.Foreground = status ? Brushes.SpringGreen : Brushes.Red;
                     TxtThreats.Text = amenazas.ToString();
-                    TxtApiMsg.Text = "✅ Conectado al motor de Python.";
+                    TxtApiMsg.Text = $"✅ Conectado al motor {est?.Engine} {est?.Version}";
                     
                     listaLogs.Clear();
                     if (logs != null && logs.Length > 0)
@@ -225,18 +275,8 @@ namespace PrivacyGuardUI
             TxtApiMsg.Text = mensaje;
             try
             {
-                var req = new HttpRequestMessage(HttpMethod.Post, $"{apiUrl}/toggle")
-                {
-                    Content = new StringContent($"{{\"action\": \"{accion}\"}}", Encoding.UTF8, "application/json")
-                };
-                req.Headers.Add("X-PG-Token", LeerToken());
-                var resp = await client.SendAsync(req);
-                if (!resp.IsSuccessStatusCode)
-                {
-                    var cuerpo = await resp.Content.ReadAsStringAsync();
-                    TxtApiMsg.Text = $"⚠️ El motor rechazó la orden ({(int)resp.StatusCode}): {cuerpo}";
-                    return;
-                }
+                var r = await ApiClient.Toggle(accion);
+                if (!r.Success) { TxtApiMsg.Text = $"⚠️ El motor rechazó la orden: {r.Error}"; return; }
                 await FetchData();
             }
             catch (Exception ex)

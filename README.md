@@ -1,4 +1,4 @@
-# 🛡 Privacy Guard (v0.4.1)
+# 🛡 Privacy Guard (v0.5.0)
 
 Agente de seguridad (EDR ligero) de código abierto. Diseñado para proteger tu ordenador (Linux y Windows) sin enviar datos a la nube. Proyecto en fase Alpha.
 
@@ -9,7 +9,7 @@ Agente de seguridad (EDR ligero) de código abierto. Diseñado para proteger tu 
 - **Anti-Ransomware (Heurístico):** Detección de ráfagas de cifrado y entropía alta.
 - **Análisis de Binarios:** Detecta ejecutables con funciones inseguras en C/C++ (ej. strcpy).
 - **Gestión de Cuarentena:** Aísla amenazas (sin permisos de ejecución) y permite restaurar falsos positivos desde la interfaz. Los archivos restaurados pasan a una lista blanca y no se vuelven a bloquear.
-- **Detección de empaquetado:** El motor nativo en C++ calcula la entropía de los ejecutables para detectar binarios empaquetados o cifrados.
+- **Detección de empaquetado:** La biblioteca nativa en C calcula la entropía de los ejecutables para detectar binarios empaquetados o cifrados.
 - **Monitor de procesos:** Alerta de programas que se ejecutan desde carpetas temporales.
 
 ---
@@ -32,20 +32,28 @@ git clone https://github.com/hernestomamdaz-arch/privacy-guard.git && cd privacy
 ---
 
 ## 📂 Dónde se guardan los datos
-- Cuarentena, lista blanca, logs y token de la API: `~/.local/share/privacy_guard/` (Windows: `%LOCALAPPDATA%\PrivacyGuard\`).
-- Configuración: `config.json` en la carpeta del proyecto (se crea a partir de `config.example.json`).
-- Historial de eventos: `privacy_guard.db` en la carpeta del proyecto.
+- Cuarentena, lista blanca y token de la API: `~/.local/share/privacy_guard/` (Windows: `%LOCALAPPDATA%\PrivacyGuard\`).
+- Configuración (`config.json`) e historial (`privacy_guard.db`): en esa misma carpeta.
 
 Privacy Guard nunca analiza sus propios archivos ni esa carpeta de datos.
 
+## 🧱 Arquitectura
+| Parte | Lenguaje | Carpeta |
+|---|---|---|
+| Motor (vigilancia, YARA, cuarentena, ransomware, procesos, API) | **Rust** | `engine/` |
+| Biblioteca nativa (cabeceras, entropía / análisis de binarios) | **C** / **C++** | `native/` (enlazada en el motor con `engine/build.rs`) |
+| Interfaz gráfica | **C#** (Avalonia) | `csharp_ui/` |
+| Motor e interfaz alternativos (respaldo) | Python | raíz (`api_server.py`, `gui.py`) |
+
+Las partes se comunican mediante un contrato único: [`docs/API.md`](docs/API.md) (API local + archivos compartidos). Rust y Python usan los mismos archivos de datos, así que puedes cambiar de motor sin perder historial ni cuarentena.
+
 ## 🧑‍💻 Desarrollo
 ```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt pytest
-python -m pytest -q tests
+cargo test --release --manifest-path engine/Cargo.toml          # motor + C/C++
+dotnet build csharp_ui/csharp_ui/PrivacyGuardUI/PrivacyGuardUI.csproj
+cargo run --release --manifest-path engine/Cargo.toml -- --help  # opciones del motor
 ```
-
-El motor completo (protección + API local en el puerto 5000) se arranca con `python api_server.py`; es lo que ejecuta el servicio `privacy-guard`. Para un ejecutable único: `pyinstaller privacy_guard_engine.spec`. La interfaz en C# (Avalonia) está en `csharp_ui/` y arranca sola el motor si encuentra `privacy_guard_engine` junto a ella. `python main.py --guard` sigue disponible para usar solo la protección desde la terminal. Las órdenes de encender/apagar requieren el token de `~/.local/share/privacy_guard/api_token`.
+Motor Python (opcional): `pip install -r requirements.txt pytest && python -m pytest -q tests`.
 
 ## 🧪 Laboratorio Educativo
 Incluye una carpeta labs/ con código en C (vulnerable.c y seguro.c) para aprender sobre vulnerabilidades de Buffer Overflow y cómo mitigarlas.

@@ -30,3 +30,6 @@ dist/
 *.exe
 labs/buffer_overflow/vulnerable
 labs/buffer_overflow/seguro
+
+# Motor Rust
+engine/target/

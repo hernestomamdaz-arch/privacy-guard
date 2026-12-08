@@ -1,14 +1,12 @@
 # -*- mode: python ; coding: utf-8 -*-
 # Ejecutable unico del motor: API local + proteccion en tiempo real.
 #   pyinstaller --noconfirm privacy_guard_engine.spec
-import glob
 import os
 
 datas = [("yara_rules", "yara_rules"), ("plugins", "plugins")]
 if os.path.isdir("data"):
     datas.append(("data", "data"))
-# Motor C++ opcional (si se compilo antes con install.sh)
-binaries = [(so, "native_engine") for so in glob.glob("native_engine/engine_core*.so") + glob.glob("native_engine/engine_core*.pyd")]
+binaries = []
 
 a = Analysis(
     ['api_server.py'],

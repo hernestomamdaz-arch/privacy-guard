@@ -7,7 +7,8 @@ from flask import Flask, jsonify, request
 
 from core.database import obtener_eventos
 from core.engine import Engine
-from core.paths import DATA_DIR
+from core.paths import DATA_DIR, QUARANTINE_DIR, YARA_RULES_PATH
+from endpoint.quarantine import leer_meta, restaurar
 
 app = Flask(__name__)
 
@@ -43,19 +44,79 @@ engine = Engine()
 
 @app.route('/api/logs', methods=['GET'])
 def get_logs():
-    return jsonify(obtener_eventos(50))
+    limite = min(request.args.get("limit", 50, type=int), 1000)
+    return jsonify(obtener_eventos(limite))
+
+
+def _archivo_cuarentena(nombre):
+    """Valida que 'nombre' es un archivo de la cuarentena (sin rutas)."""
+    if not nombre or "/" in nombre or "\\" in nombre or nombre == ".." or nombre.endswith(".meta"):
+        return None
+    ruta = os.path.join(QUARANTINE_DIR, nombre)
+    return ruta if os.path.isfile(ruta) else None
+
+
+def _autorizado():
+    return hmac.compare_digest(request.headers.get("X-PG-Token", ""), API_TOKEN)
+
+
+@app.route('/api/quarantine', methods=['GET'])
+def get_quarantine():
+    items = []
+    if os.path.isdir(QUARANTINE_DIR):
+        for f in sorted(os.listdir(QUARANTINE_DIR), reverse=True):
+            if f.endswith(".meta") or not os.path.isfile(os.path.join(QUARANTINE_DIR, f)):
+                continue
+            m = leer_meta(os.path.join(QUARANTINE_DIR, f + ".meta"))
+            items.append({"file": f, "original_path": m.get("original_path", ""),
+                          "reason": m.get("reason", ""), "sha256": m.get("sha256", "")})
+    return jsonify(items)
+
+
+@app.route('/api/rules', methods=['GET'])
+def get_rules():
+    import re
+    nombres = []
+    carpeta = os.path.dirname(YARA_RULES_PATH)
+    for f in sorted(os.listdir(carpeta)):
+        if f.endswith((".yar", ".yara")):
+            with open(os.path.join(carpeta, f), encoding="utf-8") as fh:
+                nombres += re.findall(r"^\s*rule\s+(\w+)", fh.read(), re.M)
+    return jsonify(nombres)
+
+
+@app.route('/api/quarantine/restore', methods=['POST'])
+def post_restore():
+    if not _autorizado():
+        return jsonify({"success": False, "error": "token no valido"}), 401
+    ruta = _archivo_cuarentena((request.get_json(silent=True) or {}).get("file"))
+    if not ruta:
+        return jsonify({"success": False, "error": "archivo no encontrado en cuarentena"}), 404
+    return jsonify({"success": True, "restored_to": restaurar(ruta)})
+
+
+@app.route('/api/quarantine/delete', methods=['POST'])
+def post_delete():
+    if not _autorizado():
+        return jsonify({"success": False, "error": "token no valido"}), 401
+    ruta = _archivo_cuarentena((request.get_json(silent=True) or {}).get("file"))
+    if not ruta:
+        return jsonify({"success": False, "error": "archivo no encontrado en cuarentena"}), 404
+    os.remove(ruta)
+    if os.path.exists(ruta + ".meta"):
+        os.remove(ruta + ".meta")
+    return jsonify({"success": True})
 
 
 @app.route('/api/status', methods=['GET'])
 def get_status():
     amenazas = sum(1 for e in obtener_eventos(50) if e["tipo"] in TIPOS_AMENAZA)
-    return jsonify({"active": engine.activo, "threats": amenazas})
+    return jsonify({"active": engine.activo, "threats": amenazas, "engine": "python", "version": "0.5.0"})
 
 
 @app.route('/api/toggle', methods=['POST'])
 def toggle_service():
-    token = request.headers.get("X-PG-Token", "")
-    if not hmac.compare_digest(token, API_TOKEN):
+    if not _autorizado():
         return jsonify({"success": False, "error": "token no valido"}), 401
 
     data = request.get_json(silent=True) or {}

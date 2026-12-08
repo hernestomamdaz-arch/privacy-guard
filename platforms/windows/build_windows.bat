@@ -1,12 +1,24 @@
 @echo off
-echo [*] Instalando dependencias de compilacion...
-pip install pyinstaller customtkinter yara-python watchdog psutil flask pillow send2trash
+REM Compila Privacy Guard para Windows: motor Rust (+ C/C++) e interfaz C#.
+REM Requisitos: Rust (rustup, con MSVC Build Tools) y .NET 8 SDK.
+cd /d "%~dp0..\.."
 
-echo [*] Compilando Privacy Guard GUI...
-pyinstaller --noconfirm --onedir --windowed --add-data "yara_rules;yara_rules" --add-data "data;data" --name "PrivacyGuard" gui.py
+echo [*] Compilando el motor (Rust + C + C++)...
+cargo build --release --manifest-path engine\Cargo.toml || goto :error
 
-echo [*] Compilando el motor (API + proteccion)...
-pyinstaller --noconfirm privacy_guard_engine.spec
+echo [*] Compilando la interfaz C#...
+dotnet publish csharp_ui\csharp_ui\PrivacyGuardUI\PrivacyGuardUI.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o dist\PrivacyGuard || goto :error
 
-echo [OK] Compilacion terminada. Busca la carpeta 'dist'.
+copy /Y engine\target\release\privacy_guard_engine.exe dist\PrivacyGuard\ >nul
+xcopy /E /I /Y yara_rules dist\PrivacyGuard\yara_rules >nul
+copy /Y engine\target\release\privacy_guard_engine.exe dist\ >nul
+copy /Y platforms\windows\install_windows.bat dist\ >nul
+
+echo [OK] Listo: carpeta dist\ (ejecuta dist\install_windows.bat)
 pause
+exit /b 0
+
+:error
+echo [!] Error de compilacion.
+pause
+exit /b 1

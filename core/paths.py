@@ -33,10 +33,25 @@ QUARANTINE_DIR = os.path.join(DATA_DIR, "quarantine")
 LOGS_DIR = os.path.join(DATA_DIR, "logs")
 WHITELIST_PATH = os.path.join(DATA_DIR, "whitelist.txt")
 
-# Configuracion e historial: junto al proyecto, o en DATA_DIR si esta empaquetado.
-_ESCRIBIBLE = DATA_DIR if FROZEN else BASE_DIR
-CONFIG_PATH = os.path.join(_ESCRIBIBLE, "config.json")
-DB_PATH = os.environ.get("PRIVACY_GUARD_DB") or os.path.join(_ESCRIBIBLE, "privacy_guard.db")
+# Configuracion e historial: en DATA_DIR, compartidos con el motor Rust
+# y la interfaz C# (antes estaban junto al proyecto: se migran solos).
+CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
+DB_PATH = os.environ.get("PRIVACY_GUARD_DB") or os.path.join(DATA_DIR, "privacy_guard.db")
+
+
+def _migrar_antiguos():
+    import shutil
+    for nombre, nuevo in (("config.json", CONFIG_PATH), ("privacy_guard.db", DB_PATH)):
+        viejo = os.path.join(APP_DIR, nombre)
+        if os.path.isfile(viejo) and not os.path.exists(nuevo):
+            try:
+                os.makedirs(os.path.dirname(nuevo), exist_ok=True)
+                shutil.move(viejo, nuevo)
+            except OSError:
+                pass
+
+
+_migrar_antiguos()
 
 # Recursos de solo lectura que forman parte del proyecto.
 HASH_DB_PATH = os.path.join(BASE_DIR, "data", "malicious_hashes.txt")
