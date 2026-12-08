@@ -13,7 +13,8 @@ from PIL import Image, ImageSequence, ImageFilter, ImageOps
 from core.plugin_loader import cargar_plugins
 from core.database import obtener_eventos
 from core.paths import CONFIG_PATH, QUARANTINE_DIR, PLUGINS_DIR
-from endpoint.quarantine import restaurar
+from endpoint.quarantine import restaurar, migrar_cuarentena_antigua
+from core import api_client
 
 # --- COLORES POR DEFECTO ---
 COLOR_BG = ("#F3F4F6", "#0B0910")          
@@ -378,6 +379,10 @@ class PrivacyGuardApp(ctk.CTk):
         self.check_status()
 
     def get_quarantine_path(self):
+        try:
+            migrar_cuarentena_antigua()
+        except OSError as e:
+            print(f"[!] No se pudo migrar la cuarentena antigua: {e}")
         return QUARANTINE_DIR
 
     def abrir_ventana_cuarentena(self):
@@ -647,29 +652,36 @@ class PrivacyGuardApp(ctk.CTk):
         guardar_config(self.config_data)
         self.aplicar_idioma()
 
-    def start_service(self):
+    # El motor (api_server.py) corre como servicio y se controla por su API local.
+    # Si no responde, se intenta arrancar el servicio del sistema.
+    def _servicio_sistema(self, accion):
         try:
-            if SISTEMA == "Windows": subprocess.run(["schtasks", "/run", "/tn", "PrivacyGuard_Engine"], check=False, timeout=5)
-            else: subprocess.run(["systemctl", "--user", "restart", "privacy-guard"], check=False, timeout=5)
-        except: pass
-        self.check_status()
+            if SISTEMA == "Windows":
+                subprocess.run(["schtasks", "/run" if accion == "start" else "/end", "/tn", "PrivacyGuard_Engine"], check=False, timeout=5)
+            else:
+                subprocess.run(["systemctl", "--user", "restart" if accion == "start" else "stop", "privacy-guard"], check=False, timeout=5)
+        except Exception as e:
+            print(f"[!] No se pudo controlar el servicio: {e}")
+
+    def start_service(self):
+        if not api_client.toggle("start"):
+            self._servicio_sistema("start")
+        self.after(1500, self.check_status)
 
     def stop_service(self):
-        try:
-            if SISTEMA == "Windows": subprocess.run(["schtasks", "/end", "/tn", "PrivacyGuard_Engine"], check=False, timeout=5)
-            else: subprocess.run(["systemctl", "--user", "stop", "privacy-guard"], check=False, timeout=5)
-        except: pass
-        self.check_status()
+        if not api_client.toggle("stop"):
+            self._servicio_sistema("stop")
+        self.after(500, self.check_status)
 
     def check_status(self):
         t = TRADUCCIONES[self.idioma_actual]
-        try:
-            if SISTEMA == "Windows": self.label_status.configure(text=t['active'], text_color=COLOR_GREEN)
-            else:
-                result = subprocess.run(["systemctl", "--user", "is-active", "privacy-guard"], capture_output=True, text=True, timeout=3)
-                if result.stdout.strip() == "active": self.label_status.configure(text=t['active'], text_color=COLOR_GREEN)
-                else: self.label_status.configure(text=t['inactive'], text_color=COLOR_RED)
-        except Exception: self.label_status.configure(text=t['error'], text_color="#FFD166")
+        est = api_client.estado()
+        if est is None:
+            self.label_status.configure(text=t['inactive'], text_color=COLOR_RED)
+        elif est.get("active"):
+            self.label_status.configure(text=t['active'], text_color=COLOR_GREEN)
+        else:
+            self.label_status.configure(text=t['inactive'], text_color=COLOR_RED)
 
     def matar_proceso(self, pid):
         try:

@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Text;
@@ -55,7 +56,41 @@ namespace PrivacyGuardUI
             
             LstLogs.ItemsSource = listaLogs;
             ApplyLanguage();
-            Task.Run(async () => await UpdateLoop());
+            Task.Run(async () =>
+            {
+                await IniciarMotorSiHaceFalta();
+                await UpdateLoop();
+            });
+        }
+
+        // Si el motor (privacy_guard_engine) no responde y esta junto a la
+        // aplicacion, se arranca automaticamente.
+        private async Task IniciarMotorSiHaceFalta()
+        {
+            try
+            {
+                await client.GetStringAsync($"{apiUrl}/status");
+                return; // ya esta encendido
+            }
+            catch { }
+
+            string nombre = OperatingSystem.IsWindows() ? "privacy_guard_engine.exe" : "privacy_guard_engine";
+            string ruta = Path.Combine(AppContext.BaseDirectory, nombre);
+            if (!File.Exists(ruta)) return;
+
+            try
+            {
+                Process.Start(new ProcessStartInfo { FileName = ruta, UseShellExecute = false, CreateNoWindow = true });
+                for (int i = 0; i < 20; i++) // esperar hasta 10 s a que responda
+                {
+                    await Task.Delay(500);
+                    try { await client.GetStringAsync($"{apiUrl}/status"); return; } catch { }
+                }
+            }
+            catch (Exception ex)
+            {
+                await Dispatcher.UIThread.InvokeAsync(() => TxtApiMsg.Text = $"⚠️ No se pudo iniciar el motor: {ex.Message}");
+            }
         }
 
         public void ApplyLanguage()

@@ -52,3 +52,15 @@ def test_no_se_analiza_a_si_mismo():
     handler._encolar(YARA_RULES_PATH)
     assert YARA_RULES_PATH not in handler.archivos_en_proceso
     assert os.path.exists(YARA_RULES_PATH)
+
+
+def test_migrar_cuarentena_antigua(tmp_path):
+    from endpoint.quarantine import migrar_cuarentena_antigua
+    vieja, nueva = tmp_path / "vieja", tmp_path / "nueva"
+    vieja.mkdir()
+    (vieja / "20250101_x_malo.sh").write_text("nc -e /bin/sh")
+    (vieja / "20250101_x_malo.sh.meta").write_text("original_path=/home/u/malo.sh\n")
+    assert migrar_cuarentena_antigua(str(vieja), str(nueva)) == 1
+    assert not vieja.exists()
+    assert sorted(os.listdir(nueva)) == ["20250101_x_malo.sh", "20250101_x_malo.sh.meta"]
+    assert stat.S_IMODE(os.stat(nueva / "20250101_x_malo.sh").st_mode) == 0o600

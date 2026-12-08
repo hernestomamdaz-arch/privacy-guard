@@ -45,7 +45,7 @@ pip install -r requirements.txt pytest
 python -m pytest -q tests
 ```
 
-La interfaz en C# (Avalonia) está en `csharp_ui/` y se comunica con el motor a través de `api_server.py` (puerto 5000, solo local). Las órdenes de encender/apagar requieren el token de `~/.local/share/privacy_guard/api_token`.
+El motor completo (protección + API local en el puerto 5000) se arranca con `python api_server.py`; es lo que ejecuta el servicio `privacy-guard`. Para un ejecutable único: `pyinstaller privacy_guard_engine.spec`. La interfaz en C# (Avalonia) está en `csharp_ui/` y arranca sola el motor si encuentra `privacy_guard_engine` junto a ella. `python main.py --guard` sigue disponible para usar solo la protección desde la terminal. Las órdenes de encender/apagar requieren el token de `~/.local/share/privacy_guard/api_token`.
 
 ## 🧪 Laboratorio Educativo
 Incluye una carpeta labs/ con código en C (vulnerable.c y seguro.c) para aprender sobre vulnerabilidades de Buffer Overflow y cómo mitigarlas.

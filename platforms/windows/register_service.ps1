@@ -13,7 +13,7 @@ if (Get-Service $ServiceName -ErrorAction SilentlyContinue) {
     & $Nssm remove $ServiceName confirm
 }
 
-& $Nssm install $ServiceName $Python "$ProjectDir\main.py" --guard
+& $Nssm install $ServiceName $Python "$ProjectDir\api_server.py"
 & $Nssm set $ServiceName AppDirectory $ProjectDir
 & $Nssm set $ServiceName AppStdout "$ProjectDir\logs\service_out.log"
 & $Nssm set $ServiceName AppStderr "$ProjectDir\logs\service_err.log"

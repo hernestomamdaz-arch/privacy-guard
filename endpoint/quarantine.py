@@ -4,7 +4,7 @@ import shutil
 import stat
 
 from core.hashing import sha256_file
-from core.paths import QUARANTINE_DIR
+from core.paths import BASE_DIR, QUARANTINE_DIR
 from core.whitelist import Whitelist
 
 
@@ -21,10 +21,45 @@ def leer_meta(meta_path):
     return meta
 
 
+# Ubicacion usada hasta la v0.4.0 (dentro del proyecto).
+CUARENTENA_ANTIGUA = os.path.join(BASE_DIR, "quarantine")
+
+
+def migrar_cuarentena_antigua(origen=CUARENTENA_ANTIGUA, destino=QUARANTINE_DIR):
+    """Mueve los archivos de la cuarentena antigua a la nueva. Devuelve cuantos movio."""
+    if not os.path.isdir(origen) or os.path.realpath(origen) == os.path.realpath(destino):
+        return 0
+    os.makedirs(destino, exist_ok=True)
+    movidos = 0
+    for nombre in os.listdir(origen):
+        src = os.path.join(origen, nombre)
+        if not os.path.isfile(src):
+            continue
+        dst = os.path.join(destino, nombre)
+        if os.path.exists(dst):
+            continue
+        shutil.move(src, dst)
+        if not nombre.endswith(".meta"):
+            os.chmod(dst, 0o600)
+            movidos += 1
+    try:
+        os.rmdir(origen)  # solo si quedo vacia
+    except OSError:
+        pass
+    if movidos:
+        print(f"[*] {movidos} archivo(s) movidos de la cuarentena antigua a {destino}")
+    return movidos
+
+
 class Quarantine:
     def __init__(self, quarantine_dir=QUARANTINE_DIR):
         os.makedirs(quarantine_dir, exist_ok=True)
         self.quarantine_dir = quarantine_dir
+        if quarantine_dir == QUARANTINE_DIR:
+            try:
+                migrar_cuarentena_antigua()
+            except OSError as e:
+                print(f"[!] No se pudo migrar la cuarentena antigua: {e}")
 
     def move_to_quarantine(self, filepath, reason="malware_match", sha256=None):
         if not os.path.exists(filepath):

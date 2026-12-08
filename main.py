@@ -3,49 +3,11 @@ import sys
 import threading
 import os
 import platform
-import subprocess
-import json
 from endpoint.file_guardian import start_file_guardian
 from endpoint.process_guardian import start_process_guardian
 
-from core.paths import BASE_DIR as DIRECTORIO_ACTUAL, CONFIG_PATH
-
-def cargar_rutas():
-    """Carga las rutas por defecto y las personalizadas del usuario."""
-    home = os.path.expanduser("~")
-    paths = []
-
-    # 1. Rutas por defecto (Descargas, Escritorio, Documentos)
-    for key in ["DOWNLOAD", "DESKTOP", "DOCUMENTS"]:
-        try:
-            p = subprocess.check_output(["xdg-user-dir", key], text=True, stderr=subprocess.DEVNULL).strip()
-            if p and os.path.isdir(p) and p != home and p not in paths:
-                paths.append(p)
-        except (FileNotFoundError, subprocess.CalledProcessError):
-            pass
-
-    if not paths:
-        for name in ["Downloads", "Descargas", "Desktop", "Escritorio", "Documents", "Documentos"]:
-            p = os.path.join(home, name)
-            if os.path.isdir(p) and p not in paths:
-                paths.append(p)
-
-    if not paths:
-        paths.append(home)
-
-    # 2. Rutas personalizadas (Añadidas desde la GUI)
-    if os.path.exists(CONFIG_PATH):
-        try:
-            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-                config = json.load(f)
-                rutas_extra = config.get("rutas_extra", [])
-                for r in rutas_extra:
-                    if os.path.isdir(r) and r not in paths:
-                        paths.append(r)
-        except Exception as e:
-            print(f"[!] Error leyendo config.json: {e}")
-
-    return paths
+from core.engine import cargar_rutas
+from core.paths import BASE_DIR as DIRECTORIO_ACTUAL
 
 def main():
     parser = argparse.ArgumentParser(description="Privacy Guard - Endpoint Agent")

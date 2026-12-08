@@ -162,7 +162,8 @@ class MalwareEventHandler(FileSystemEventHandler):
                 self.archivos_en_proceso.discard(filepath)
 
 
-def start_file_guardian(paths_to_watch, yara_rules_path, on_detection=None):
+def crear_observer(paths_to_watch, yara_rules_path, on_detection=None):
+    """Prepara (sin arrancar) el observador de archivos. Devuelve (observer, handler)."""
     event_handler = MalwareEventHandler(yara_rules_path, on_detection)
     notifier = Notifier()
 
@@ -189,14 +190,19 @@ def start_file_guardian(paths_to_watch, yara_rules_path, on_detection=None):
         guardar_evento("Sistema", "Proteccion Activa", f"Protegiendo la carpeta: {os.path.basename(path) or path}", "#059669")
 
     # FIM: watchdog vigila directorios, asi que vigilamos el directorio de cada archivo.
-    dirs_fim = {os.path.dirname(a) for a in event_handler.hashes_criticos}
-    for d in dirs_fim:
+    for d in {os.path.dirname(a) for a in event_handler.hashes_criticos}:
         try:
             observer.schedule(event_handler, d, recursive=False)
             print(f"[*] FIM activo en: {d}")
         except Exception as e:
             print(f"[!] No se pudo vigilar {d}: {e}")
 
+    return observer, event_handler
+
+
+def start_file_guardian(paths_to_watch, yara_rules_path, on_detection=None):
+    """Arranca la vigilancia y bloquea hasta Ctrl+C (modo linea de comandos)."""
+    observer, handler = crear_observer(paths_to_watch, yara_rules_path, on_detection)
     observer.start()
     try:
         while True:
@@ -204,4 +210,4 @@ def start_file_guardian(paths_to_watch, yara_rules_path, on_detection=None):
     except KeyboardInterrupt:
         observer.stop()
     observer.join()
-    event_handler.pool.shutdown(wait=False)
+    handler.pool.shutdown(wait=False)

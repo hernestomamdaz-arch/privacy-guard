@@ -1,17 +1,16 @@
+import argparse
 import hmac
 import os
-import platform
 import secrets
-import subprocess
 
 from flask import Flask, jsonify, request
 
 from core.database import obtener_eventos
+from core.engine import Engine
 from core.paths import DATA_DIR
 
 app = Flask(__name__)
 
-SERVICE = "privacy-guard"
 TIPOS_AMENAZA = ("Amenaza", "Ransomware", "Proceso")
 TOKEN_PATH = os.path.join(DATA_DIR, "api_token")
 
@@ -38,13 +37,8 @@ def cargar_o_crear_token():
 API_TOKEN = cargar_o_crear_token()
 
 
-def _servicio(*args):
-    if platform.system() == "Windows":
-        accion = {"restart": "/run", "stop": "/end"}.get(args[0])
-        cmd = ["schtasks", accion, "/tn", "PrivacyGuard_Engine"]
-    else:
-        cmd = ["systemctl", "--user", *args, SERVICE]
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+# El motor de proteccion vive en este mismo proceso: detenerlo no apaga la API.
+engine = Engine()
 
 
 @app.route('/api/logs', methods=['GET'])
@@ -54,17 +48,8 @@ def get_logs():
 
 @app.route('/api/status', methods=['GET'])
 def get_status():
-    try:
-        if platform.system() == "Windows":
-            r = subprocess.run(["schtasks", "/query", "/tn", "PrivacyGuard_Engine", "/fo", "csv", "/nh"],
-                               capture_output=True, text=True, timeout=5)
-            activo = "Running" in r.stdout or "En ejecuc" in r.stdout
-        else:
-            activo = _servicio("is-active").stdout.strip() == "active"
-    except (OSError, subprocess.SubprocessError):
-        activo = False
     amenazas = sum(1 for e in obtener_eventos(50) if e["tipo"] in TIPOS_AMENAZA)
-    return jsonify({"active": activo, "threats": amenazas})
+    return jsonify({"active": engine.activo, "threats": amenazas})
 
 
 @app.route('/api/toggle', methods=['POST'])
@@ -79,14 +64,22 @@ def toggle_service():
         return jsonify({"success": False, "error": "action debe ser 'start' o 'stop'"}), 400
 
     try:
-        r = _servicio("restart" if action == "start" else "stop")
-    except (OSError, subprocess.SubprocessError) as e:
+        engine.start() if action == "start" else engine.stop()
+    except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
-    if r.returncode != 0:
-        return jsonify({"success": False, "error": (r.stderr or r.stdout).strip()}), 500
-    return jsonify({"success": True})
+    return jsonify({"success": True, "active": engine.activo})
 
 
-if __name__ == '__main__':
+def main():
+    parser = argparse.ArgumentParser(description="Privacy Guard - motor + API local")
+    parser.add_argument("--no-guard", action="store_true", help="No activar la proteccion al arrancar")
+    parser.add_argument("--port", type=int, default=5000)
+    args = parser.parse_args()
+    if not args.no_guard:
+        engine.start()
     # Solo accesible desde este ordenador.
-    app.run(host='127.0.0.1', port=5000)
+    app.run(host="127.0.0.1", port=args.port)
+
+
+if __name__ == "__main__":
+    main()

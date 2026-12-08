@@ -5,8 +5,17 @@ directorio desde el que se lance el programa.
 """
 import os
 import platform
+import sys
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Empaquetado con PyInstaller: los recursos (reglas, plugins) estan en la
+# carpeta temporal _MEIPASS y no se puede escribir junto a ellos.
+FROZEN = getattr(sys, "frozen", False)
+if FROZEN:
+    BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+    APP_DIR = os.path.dirname(os.path.abspath(sys.executable))
+else:
+    BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    APP_DIR = BASE_DIR
 
 
 def _data_dir():
@@ -24,9 +33,12 @@ QUARANTINE_DIR = os.path.join(DATA_DIR, "quarantine")
 LOGS_DIR = os.path.join(DATA_DIR, "logs")
 WHITELIST_PATH = os.path.join(DATA_DIR, "whitelist.txt")
 
-# Datos que forman parte del proyecto.
-CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
-DB_PATH = os.environ.get("PRIVACY_GUARD_DB") or os.path.join(BASE_DIR, "privacy_guard.db")
+# Configuracion e historial: junto al proyecto, o en DATA_DIR si esta empaquetado.
+_ESCRIBIBLE = DATA_DIR if FROZEN else BASE_DIR
+CONFIG_PATH = os.path.join(_ESCRIBIBLE, "config.json")
+DB_PATH = os.environ.get("PRIVACY_GUARD_DB") or os.path.join(_ESCRIBIBLE, "privacy_guard.db")
+
+# Recursos de solo lectura que forman parte del proyecto.
 HASH_DB_PATH = os.path.join(BASE_DIR, "data", "malicious_hashes.txt")
 YARA_RULES_PATH = os.path.join(BASE_DIR, "yara_rules", "malware.yar")
 PLUGINS_DIR = os.path.join(BASE_DIR, "plugins")
@@ -45,4 +57,4 @@ def es_ruta_propia(path):
     Esos archivos nunca deben analizarse: las reglas YARA contienen las mismas
     cadenas que buscan y la base de datos cambia con cada evento.
     """
-    return _dentro_de(path, BASE_DIR) or _dentro_de(path, DATA_DIR)
+    return any(_dentro_de(path, d) for d in (BASE_DIR, APP_DIR, DATA_DIR))

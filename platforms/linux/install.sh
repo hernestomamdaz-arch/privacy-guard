@@ -42,7 +42,7 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=$PROJECT_DIR
-ExecStart=$VENV_DIR/bin/python -u $PROJECT_DIR/main.py --guard
+ExecStart=$VENV_DIR/bin/python -u $PROJECT_DIR/api_server.py
 Restart=on-failure
 RestartSec=10
 Environment=PYTHONUNBUFFERED=1
@@ -52,7 +52,8 @@ WantedBy=default.target
 UNIT
 
 systemctl --user daemon-reload
-systemctl --user enable --now privacy-guard.service
+systemctl --user enable privacy-guard.service
+systemctl --user restart privacy-guard.service
 
 echo "[*] Creando icono en el menú de aplicaciones..."
 mkdir -p "$HOME/.local/share/applications"
