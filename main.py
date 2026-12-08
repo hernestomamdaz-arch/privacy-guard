@@ -8,8 +8,7 @@ import json
 from endpoint.file_guardian import start_file_guardian
 from endpoint.process_guardian import start_process_guardian
 
-DIRECTORIO_ACTUAL = os.path.dirname(os.path.abspath(__file__))
-CONFIG_PATH = os.path.join(DIRECTORIO_ACTUAL, "config.json")
+from core.paths import BASE_DIR as DIRECTORIO_ACTUAL, CONFIG_PATH
 
 def cargar_rutas():
     """Carga las rutas por defecto y las personalizadas del usuario."""

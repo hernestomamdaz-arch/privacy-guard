@@ -12,6 +12,8 @@ from tkinter import filedialog
 from PIL import Image, ImageSequence, ImageFilter, ImageOps
 from core.plugin_loader import cargar_plugins
 from core.database import obtener_eventos
+from core.paths import CONFIG_PATH, QUARANTINE_DIR, PLUGINS_DIR
+from endpoint.quarantine import restaurar
 
 # --- COLORES POR DEFECTO ---
 COLOR_BG = ("#F3F4F6", "#0B0910")          
@@ -28,7 +30,6 @@ COLOR_GRAY = ("#9CA3AF", "#4B5563")
 SISTEMA = platform.system()
 ctk.set_appearance_mode("dark")
 DIRECTORIO_ACTUAL = os.path.dirname(os.path.abspath(__file__))
-CONFIG_PATH = os.path.join(DIRECTORIO_ACTUAL, "config.json")
 
 TRADUCCIONES = {
     "es_latam": {"dashboard": "Dashboard", "quarantine": "Cuarentena", "plugins": "Plugins", "settings": "Ajustes", "status": "Estado del Sistema", "protection": "PROTECCIÓN", "threats": "AMENAZAS BLOQUEADAS", "dirs": "DIRECTORIOS", "monitored": "Protegidos", "start": "▶ ACTIVAR ESCUDO", "stop": "⏹ DETENER", "console": "🛡️ Historial de Protección", "active": "ACTIVA 🟢", "inactive": "DETENIDA 🔴", "error": "ERROR ⚠️", "settings_title": "⚙️ Ajustes de la Aplicación", "lang_lbl": "Idioma:", "theme_lbl": "Tema Visual:", "theme_dark": "Oscuro", "theme_light": "Claro", "show_quar": "Mostrar pestaña de Cuarentena", "show_plug": "Mostrar pestaña de Plugins", "add_dir": "➕ Añadir Carpeta a Proteger", "info": "Información del Sistema", "quar_title": "🗄️ Cuarentena de Archivos", "restore": "Restaurar", "delete": "Papelera", "empty_q": "No hay archivos bloqueados.", "plug_title": "🔌 Extensiones y Plugins", "plug_desc": "Plugins cargados desde la carpeta /plugins:", "open_folder": "Abrir Carpeta de Plugins", "confirm_trash": "¿Mover este archivo a la papelera?", "yes": "Sí, mover", "no": "Cancelar", "empty_logs": "Aún no hay actividad. El sistema está seguro.", "kill_btn": "🔪 Neutralizar", "killed_btn": "Neutralizado", "bg_lbl": "Fondo de Pantalla (Imagen o GIF):", "bg_btn": "🖼️ Elegir Fondo", "bg_remove": "❌ Quitar Fondo", "color_lbl": "Color Principal (Botones):", "color_btn": "🎨 Elegir Color", "bg_style": "Estilo del Fondo:", "style_normal": "Normal", "style_blur": "Cristal Polarizado", "style_trans": "Transparente Completo", "bg_opacity": "Opacidad del Fondo:", "win_opacity": "Opacidad de la Ventana (Cristal):"},
@@ -377,9 +378,7 @@ class PrivacyGuardApp(ctk.CTk):
         self.check_status()
 
     def get_quarantine_path(self):
-        path = os.path.expanduser("~/.local/share/privacy_guard/quarantine")
-        if not os.path.exists(path): path = os.path.join(DIRECTORIO_ACTUAL, "quarantine")
-        return path
+        return QUARANTINE_DIR
 
     def abrir_ventana_cuarentena(self):
         self.cerrar_ventanas_secundarias()
@@ -435,23 +434,15 @@ class PrivacyGuardApp(ctk.CTk):
         ctk.CTkButton(btn_frame, text=t['no'], fg_color=self.color_primario, hover_color=COLOR_ACCENT, command=v.destroy).pack(side="left", padx=10)
 
     def restaurar_archivo(self, filepath, meta_path, ventana):
+        # restaurar() anade el hash a la lista blanca antes de mover el archivo,
+        # para que el motor no lo vuelva a poner en cuarentena al reaparecer.
         try:
-            if os.path.exists(meta_path):
-                with open(meta_path, "r", encoding="utf-8") as f:
-                    for l in f.readlines():
-                        if l.startswith("original_path="):
-                            original_path = l.replace("original_path=", "").strip()
-                            shutil.move(filepath, original_path)
-                            os.remove(meta_path)
-                            ventana.destroy()
-                            self.abrir_ventana_cuarentena()
-                            return
-            shutil.move(filepath, os.path.expanduser(f"~/{os.path.basename(filepath)}"))
-            if os.path.exists(meta_path): os.remove(meta_path)
-            ventana.destroy()
-            self.abrir_ventana_cuarentena()
+            destino = restaurar(filepath)
+            print(f"[*] Archivo restaurado en {destino}")
         except Exception as e:
             print(f"Error al restaurar: {e}")
+        ventana.destroy()
+        self.abrir_ventana_cuarentena()
 
     def abrir_ventana_plugins(self):
         self.cerrar_ventanas_secundarias()
@@ -463,7 +454,7 @@ class PrivacyGuardApp(ctk.CTk):
         scroll_frame = ctk.CTkScrollableFrame(marco, fg_color="transparent")
         scroll_frame.pack(fill="both", expand=True, padx=20, pady=10)
 
-        plugins_dir = os.path.join(DIRECTORIO_ACTUAL, "plugins")
+        plugins_dir = PLUGINS_DIR
         plugins = cargar_plugins(plugins_dir)
         
         if not plugins:
@@ -721,6 +712,7 @@ class PrivacyGuardApp(ctk.CTk):
                     elif ev["tipo"] == "FIM": icono = "🛡️"
                     elif ev["tipo"] == "Binario": icono = "⚠️"
                     elif ev["tipo"] == "Nativo": icono = "⚙️"
+                    elif ev["tipo"] == "Proceso": icono = "🔎"
                     
                     ctk.CTkLabel(frame_top, text=f"{icono} {ev['titulo']}", font=("Segoe UI", 13, "bold"), text_color=ev["color"]).pack(side="left")
                     ctk.CTkLabel(frame_top, text=ev["fecha"], font=("Segoe UI", 10), text_color="#6B7280").pack(side="right")
@@ -738,7 +730,7 @@ class PrivacyGuardApp(ctk.CTk):
                     
                     ctk.CTkLabel(tarjeta, text=ev['detalle'], font=("Segoe UI", 12), text_color=COLOR_TEXT, anchor="w", justify="left").pack(fill="x", padx=15, pady=(2, 10))
             
-            amenazas = sum(1 for e in eventos if e["tipo"] in ("Amenaza", "Ransomware"))
+            amenazas = sum(1 for e in eventos if e["tipo"] in ("Amenaza", "Ransomware", "Proceso"))
             self.label_threats.configure(text=str(amenazas))
             
             self.after(5000, self.update_logs)

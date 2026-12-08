@@ -1,21 +1,21 @@
+"""Prueba manual de los motores nativos (compilalos antes con platforms/linux/install.sh)."""
+import ctypes
 import os
 import sys
-import ctypes
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'native_engine'))
+BASE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(BASE, "native_engine"))
 
 print("--- Probando C++ (pybind11) ---")
 try:
     import engine_core
-    print(engine_core.analizar_rostro(1500))
+    print(f"Entropia de /bin/ls: {engine_core.entropia_archivo('/bin/ls'):.3f} bits/byte")
 except Exception as e:
     print(f"Error en C++: {e}")
 
 print("\n--- Probando C (ctypes) ---")
 try:
-    lib_path = os.path.join(os.path.dirname(__file__), 'native_engine', 'libparser.so')
-    lib = ctypes.CDLL(lib_path)
-    resultado = lib.verificar_cabecera_segura(b'/bin/ls')
-    print(f"El archivo /bin/ls es de tipo: {resultado} (2 = Ejecutable Linux)")
+    lib = ctypes.CDLL(os.path.join(BASE, "native_engine", "libparser.so"))
+    print(f"El archivo /bin/ls es de tipo: {lib.verificar_cabecera_segura(b'/bin/ls')} (2 = Ejecutable Linux)")
 except Exception as e:
     print(f"Error en C: {e}")

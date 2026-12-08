@@ -2,11 +2,10 @@ import sqlite3
 import os
 import datetime
 
-DIRECTORIO_ACTUAL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(DIRECTORIO_ACTUAL, "privacy_guard.db")
+from core.paths import DB_PATH
 
 def init_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
     cursor = conn.cursor()
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS eventos (
@@ -23,7 +22,8 @@ def init_db():
     conn.close()
 
 def guardar_evento(tipo, titulo, detalle, color, pid="0"):
-    conn = sqlite3.connect(DB_PATH)
+    pid = str(pid)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
     cursor = conn.cursor()
     fecha = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     cursor.execute('''
@@ -34,7 +34,7 @@ def guardar_evento(tipo, titulo, detalle, color, pid="0"):
     conn.close()
 
 def obtener_eventos(limite=50):
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
     cursor = conn.cursor()
     cursor.execute('SELECT fecha, tipo, titulo, detalle, color, pid FROM eventos ORDER BY id DESC LIMIT ?', (limite,))
     filas = cursor.fetchall()

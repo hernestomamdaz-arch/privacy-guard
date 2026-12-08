@@ -1,27 +1,43 @@
-import os
+import re
 
-# Funciones de C conocidas por ser propensas a Buffer Overflows
-DANGEROUS_C_FUNCTIONS = [b"strcpy", b"strcat", b"sprintf", b"gets", b"scanf"]
+# Funciones de C conocidas por ser propensas a Buffer Overflows.
+DANGEROUS_C_FUNCTIONS = ["strcpy", "strcat", "sprintf", "gets", "scanf"]
 
-def analyze_binary(filepath):
-    """
-    Escanea un archivo binario en busca de funciones inseguras de C.
-    Retorna una lista de funciones peligrosas encontradas.
-    """
-    if not os.path.exists(filepath):
-        return []
+# El nombre debe aparecer como simbolo completo: sin letras/digitos/_ pegados.
+# Asi 'gets' no coincide con 'getsockopt' ni 'scanf' con 'sscanf'.
+_PATRON = re.compile(
+    rb"(?<![A-Za-z0-9_])(" + b"|".join(f.encode() for f in DANGEROUS_C_FUNCTIONS) + rb")(?![A-Za-z0-9_])"
+)
 
-    found_dangers = set()
+MAX_BYTES = 50 * 1024 * 1024  # no analizar mas de 50 MB por archivo
+
+
+def tipo_ejecutable(filepath):
+    """Devuelve 'PE', 'ELF' o None segun la cabecera del archivo."""
     try:
         with open(filepath, "rb") as f:
-            content = f.read()
-            
-        for danger in DANGEROUS_C_FUNCTIONS:
-            # Buscamos la firma de la función en el código compilado
-            if danger in content:
-                found_dangers.add(danger.decode('utf-8'))
-                
-    except Exception as e:
+            cabecera = f.read(4)
+    except OSError:
+        return None
+    if cabecera[:2] == b"MZ":
+        return "PE"
+    if cabecera == b"\x7fELF":
+        return "ELF"
+    return None
+
+
+def analyze_binary(filepath):
+    """Busca funciones inseguras de C en un ejecutable ELF o PE.
+
+    Retorna la lista (ordenada) de funciones peligrosas encontradas.
+    Los archivos que no son ejecutables compilados se ignoran.
+    """
+    if tipo_ejecutable(filepath) is None:
+        return []
+    try:
+        with open(filepath, "rb") as f:
+            content = f.read(MAX_BYTES)
+    except OSError as e:
         print(f"[!] Error analizando binario {filepath}: {e}")
-        
-    return list(found_dangers)
+        return []
+    return sorted({m.decode() for m in _PATRON.findall(content)})

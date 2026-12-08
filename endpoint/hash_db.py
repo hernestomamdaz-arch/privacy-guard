@@ -1,8 +1,11 @@
-import hashlib
 import os
 
+from core.hashing import sha256_file
+from core.paths import HASH_DB_PATH
+
+
 class HashDB:
-    def __init__(self, db_path="data/malicious_hashes.txt"):
+    def __init__(self, db_path=HASH_DB_PATH):
         self.hashes = set()
         if os.path.exists(db_path):
             with open(db_path, "r", encoding="utf-8") as f:
@@ -12,15 +15,8 @@ class HashDB:
                         self.hashes.add(h)
 
     def file_sha256(self, filepath):
-        sha = hashlib.sha256()
-        try:
-            with open(filepath, "rb") as f:
-                for chunk in iter(lambda: f.read(8192), b""):
-                    sha.update(chunk)
-            return sha.hexdigest()
-        except (PermissionError, FileNotFoundError, OSError):
-            return None
+        return sha256_file(filepath)
 
-    def is_known_malicious(self, filepath):
-        h = self.file_sha256(filepath)
+    def is_known_malicious(self, filepath=None, sha256=None):
+        h = sha256 or (self.file_sha256(filepath) if filepath else None)
         return h is not None and h in self.hashes

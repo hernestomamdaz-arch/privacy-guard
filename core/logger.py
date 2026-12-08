@@ -2,8 +2,10 @@ import json
 import datetime
 import os
 
+from core.paths import LOGS_DIR
+
 class EventLogger:
-    def __init__(self, log_dir="logs"):
+    def __init__(self, log_dir=LOGS_DIR):
         os.makedirs(log_dir, exist_ok=True)
         self.log_file = os.path.join(log_dir, "firewall_events.jsonl")
 
