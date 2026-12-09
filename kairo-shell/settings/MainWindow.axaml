@@ -1,0 +1,232 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:KairoSettings"
+        x:Class="KairoSettings.MainWindow"
+        Title="Kairo Ajustes"
+        Width="940" Height="660" MinWidth="760" MinHeight="520">
+
+  <DockPanel>
+
+    <!-- Barra inferior: estado + guardar -->
+    <Border DockPanel.Dock="Bottom" Padding="16,10"
+            Background="{DynamicResource SystemControlBackgroundBaseLowBrush}">
+      <DockPanel>
+        <Button x:Name="BotonGuardar" DockPanel.Dock="Right" Classes="accent"
+                Content="Guardar y aplicar" Click="Guardar" />
+        <Button DockPanel.Dock="Right" Margin="0,0,8,0" Content="Recargar" Click="Recargar" />
+        <TextBlock x:Name="Estado" VerticalAlignment="Center" TextWrapping="Wrap"
+                   Text="Cargando configuración…" />
+      </DockPanel>
+    </Border>
+
+    <TabControl TabStripPlacement="Left" Padding="24,16">
+
+      <!-- ───────────── Apariencia ───────────── -->
+      <TabItem Header="🎨 Apariencia">
+        <ScrollViewer>
+          <StackPanel Spacing="4" MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Classes="titulo" Text="Apariencia" />
+
+            <Border Classes="tarjeta">
+              <StackPanel Spacing="10">
+                <ToggleSwitch x:Name="ModoOscuro" OnContent="Modo oscuro" OffContent="Modo claro" />
+                <TextBlock Text="Fondo de pantalla" FontWeight="SemiBold" />
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Elegir imagen…" Click="ElegirFondo" />
+                  <TextBox x:Name="Fondo" Watermark="Ruta a una imagen (jpg, png, webp)" />
+                </DockPanel>
+                <CheckBox x:Name="ColoresDelFondo" Content="Sacar los colores del fondo automáticamente" />
+                <TextBlock Classes="ayuda"
+                           Text="Si lo desactivas, todo el tema se genera a partir del color de acento." />
+                <TextBlock Text="Color de acento" FontWeight="SemiBold" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBox x:Name="Acento" Width="140" Watermark="#7aa2f7" />
+                  <Border x:Name="MuestraAcento" Width="32" Height="32" CornerRadius="16" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="tarjeta">
+              <StackPanel Spacing="10">
+                <TextBlock Text="{Binding #Redondeo.Value, StringFormat='Esquinas redondeadas: {0:0} px'}" />
+                <Slider x:Name="Redondeo" Minimum="0" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" />
+                <TextBlock Text="{Binding #Opacidad.Value, StringFormat='Opacidad de los paneles: {0:P0}'}" />
+                <Slider x:Name="Opacidad" Minimum="0.3" Maximum="1" TickFrequency="0.01" IsSnapToTickEnabled="True" />
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <StackPanel>
+                    <TextBlock Text="Fuente" />
+                    <TextBox x:Name="Fuente" Width="200" />
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock Text="Tamaño" />
+                    <NumericUpDown x:Name="TamanoFuente" Minimum="8" Maximum="24" Increment="1" FormatString="0" Width="130" />
+                  </StackPanel>
+                </StackPanel>
+                <CheckBox x:Name="Animaciones" Content="Animaciones" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ───────────── Barra ───────────── -->
+      <TabItem Header="📏 Barra">
+        <ScrollViewer>
+          <StackPanel Spacing="4" MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Classes="titulo" Text="Barra" />
+            <Border Classes="tarjeta">
+              <StackPanel Spacing="10">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <StackPanel>
+                    <TextBlock Text="Posición" />
+                    <ComboBox x:Name="Posicion" Width="140">
+                      <ComboBoxItem Content="arriba" />
+                      <ComboBoxItem Content="abajo" />
+                    </ComboBox>
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock Text="Altura (px)" />
+                    <NumericUpDown x:Name="Altura" Minimum="24" Maximum="72" FormatString="0" Width="130" />
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock Text="Workspaces" />
+                    <NumericUpDown x:Name="Espacios" Minimum="1" Maximum="20" FormatString="0" Width="130" />
+                  </StackPanel>
+                </StackPanel>
+                <TextBlock Text="Formato del reloj" />
+                <TextBox x:Name="FormatoReloj" Width="200" HorizontalAlignment="Left" />
+                <TextBlock Classes="ayuda" Text="HH:mm = 24 horas · hh:mm AP = 12 horas · dddd = día de la semana" />
+              </StackPanel>
+            </Border>
+            <Border Classes="tarjeta">
+              <StackPanel Spacing="8">
+                <TextBlock Text="Módulos (separados por comas)" FontWeight="SemiBold" />
+                <TextBlock Classes="ayuda"
+                           Text="Disponibles: workspaces, ventana, reloj, bandeja, audio, bateria, red, sesion y el nombre de cualquier plugin activo." />
+                <TextBlock Text="Izquierda" />
+                <TextBox x:Name="Izquierda" />
+                <TextBlock Text="Centro" />
+                <TextBox x:Name="Centro" />
+                <TextBlock Text="Derecha" />
+                <TextBox x:Name="Derecha" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ───────────── Atajos ───────────── -->
+      <TabItem Header="⌨️ Atajos">
+        <ScrollViewer>
+          <StackPanel Spacing="4" MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Classes="titulo" Text="Atajos y aplicaciones" />
+            <Border Classes="tarjeta">
+              <Grid ColumnDefinitions="200,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Classes="formulario">
+                <TextBlock Grid.Row="0" VerticalAlignment="Center" Text="Lanzador de apps" />
+                <TextBox Grid.Row="0" Grid.Column="1" x:Name="AtajoLanzador" />
+                <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Panel lateral" />
+                <TextBox Grid.Row="1" Grid.Column="1" x:Name="AtajoPanel" />
+                <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Menú de sesión" />
+                <TextBox Grid.Row="2" Grid.Column="1" x:Name="AtajoSesion" />
+                <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="Abrir terminal" />
+                <TextBox Grid.Row="3" Grid.Column="1" x:Name="AtajoTerminal" />
+                <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="Abrir archivos" />
+                <TextBox Grid.Row="4" Grid.Column="1" x:Name="AtajoArchivos" />
+              </Grid>
+            </Border>
+            <TextBlock Classes="ayuda" Margin="0,0,0,12"
+                       Text="Formato de Hyprland: MODIFICADORES, TECLA. Ejemplos: SUPER, D · SUPER SHIFT, Q · ALT, SPACE" />
+            <Border Classes="tarjeta">
+              <Grid ColumnDefinitions="200,*" RowDefinitions="Auto,Auto" Classes="formulario">
+                <TextBlock Grid.Row="0" VerticalAlignment="Center" Text="Terminal" />
+                <TextBox Grid.Row="0" Grid.Column="1" x:Name="Terminal" Watermark="kitty, foot, alacritty…" />
+                <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Gestor de archivos" />
+                <TextBox Grid.Row="1" Grid.Column="1" x:Name="Archivos" Watermark="nautilus, thunar, dolphin…" />
+              </Grid>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ───────────── Plugins ───────────── -->
+      <TabItem Header="🧩 Plugins">
+        <ScrollViewer>
+          <StackPanel Spacing="4" MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Classes="titulo" Text="Plugins" />
+            <TextBlock Classes="ayuda" Margin="0,0,0,12"
+                       Text="Los plugins son archivos QML en ~/.config/kairo/plugins. Marca la casilla para activarlos al momento." />
+            <ItemsControl x:Name="ListaPlugins">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="local:PluginInfo">
+                  <Border Classes="tarjeta">
+                    <StackPanel>
+                      <CheckBox IsChecked="{Binding Activo, Mode=OneWay}" Content="{Binding Nombre}"
+                                FontWeight="SemiBold" Click="AlternarPlugin" />
+                      <TextBlock Classes="ayuda" Text="{Binding Detalle}" />
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="SinPlugins" Classes="ayuda" IsVisible="False"
+                       Text="Todavía no tienes plugins. ¡Crea el primero!" />
+            <Border Classes="tarjeta">
+              <StackPanel Spacing="8">
+                <TextBlock Text="Crear un plugin nuevo" FontWeight="SemiBold" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBox x:Name="NombrePlugin" Width="220" Watermark="mi-plugin" />
+                  <ComboBox x:Name="LugarPlugin" SelectedIndex="0" Width="120">
+                    <ComboBoxItem Content="barra" />
+                    <ComboBoxItem Content="panel" />
+                  </ComboBox>
+                  <Button Content="Crear" Click="CrearPlugin" />
+                  <Button Content="Abrir carpeta" Click="AbrirCarpetaPlugins" />
+                </StackPanel>
+                <TextBlock Classes="ayuda" Text="Se crea con una plantilla comentada lista para editar. Guía completa: docs/PLUGINS.md" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- ───────────── Apoyar (monetización) ───────────── -->
+      <TabItem Header="❤️ Apoyar">
+        <ScrollViewer>
+          <StackPanel Spacing="4" MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Classes="titulo" Text="Apoya Kairo" />
+            <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                       Text="Kairo es y será siempre software libre (GPL-3.0): todas las funciones son gratis. Si te gusta, puedes apoyar el proyecto o comprar packs de temas y fondos hechos por el equipo y la comunidad." />
+            <Border Classes="tarjeta">
+              <WrapPanel>
+                <Button x:Name="BotonPatrocinar" Classes="accent" Margin="0,0,8,0" Content="💜 Patrocinar" Click="Patrocinar" />
+                <Button x:Name="BotonDonar" Margin="0,0,8,0" Content="☕ Invitar un café" Click="Donar" />
+                <Button x:Name="BotonWeb" Content="🌐 Web del proyecto" Click="AbrirWeb" />
+              </WrapPanel>
+            </Border>
+            <TextBlock Text="Packs premium" FontWeight="SemiBold" Margin="0,8,0,8" />
+            <ItemsControl x:Name="ListaPacks">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="local:PackPremium">
+                  <Border Classes="tarjeta">
+                    <DockPanel>
+                      <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Ver"
+                              Tag="{Binding Url}" Click="AbrirPack" />
+                      <StackPanel>
+                        <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" />
+                        <TextBlock Classes="ayuda" Text="{Binding Etiqueta}" />
+                        <TextBlock Classes="ayuda" Text="{Binding Descripcion}" />
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="ayuda"
+                       Text="Kairo no recoge datos ni se conecta a internet por su cuenta: los enlaces solo se abren cuando pulsas." />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+    </TabControl>
+  </DockPanel>
+</Window>

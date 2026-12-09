@@ -1,0 +1,33 @@
+{
+  "proyecto": {
+    "patrocinar": "https://github.com/sponsors/TU-USUARIO",
+    "donar": "https://ko-fi.com/TU-USUARIO",
+    "web": "https://github.com/TU-USUARIO/kairo-shell"
+  },
+  "packs": [
+    {
+      "id": "aurora",
+      "nombre": "Pack Aurora",
+      "descripcion": "12 fondos 4K con auroras boreales y un esquema de colores ajustado a mano para cada uno.",
+      "tipo": "fondos",
+      "precio": "3 USD",
+      "url": "https://TU-USUARIO.itch.io/kairo-aurora"
+    },
+    {
+      "id": "neon-tokyo",
+      "nombre": "Tema Neon Tokyo",
+      "descripcion": "Tema completo: barra flotante, iconos alternativos, animaciones extra y 8 fondos.",
+      "tipo": "tema",
+      "precio": "5 USD",
+      "url": "https://TU-USUARIO.itch.io/kairo-neon-tokyo"
+    },
+    {
+      "id": "instalacion-guiada",
+      "nombre": "Instalación guiada 1:1",
+      "descripcion": "Una videollamada de 45 minutos para dejar Hyprland y Kairo funcionando en tu equipo.",
+      "tipo": "soporte",
+      "precio": "20 USD",
+      "url": "https://TU-USUARIO.itch.io/kairo-soporte"
+    }
+  ]
+}

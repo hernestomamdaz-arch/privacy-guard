@@ -1,0 +1,54 @@
+# ─────────────────────────────────────────────────────────────
+#  Kairo Shell — archivo de configuración
+#  Ruta: ~/.config/kairo/kairo.toml
+#
+#  ¿No quieres editar texto? Abre la app "Kairo Ajustes"
+#  o usa:  kairo config set apariencia.modo claro
+#  Los cambios se aplican al guardar con:  kairo apply
+# ─────────────────────────────────────────────────────────────
+
+[general]
+idioma = "es"                 # es | en
+terminal = "kitty"            # se abre con el atajo "terminal"
+archivos = "nautilus"         # gestor de archivos
+
+[apariencia]
+modo = "oscuro"               # oscuro | claro
+fondo = ""                    # ruta a tu fondo de pantalla (vacío = ninguno)
+colores_del_fondo = true      # true: los colores salen del fondo automáticamente
+acento = "#7aa2f7"            # se usa si colores_del_fondo = false
+redondeo = 14                 # esquinas redondeadas (px)
+fuente = "Inter"
+tamano_fuente = 11
+opacidad = 0.92               # 0.0 transparente … 1.0 opaco
+animaciones = true
+
+[barra]
+posicion = "arriba"           # arriba | abajo
+altura = 36
+espacios_de_trabajo = 8       # cuántos workspaces mostrar
+formato_reloj = "HH:mm"       # p. ej. "hh:mm AP" para 12 h
+# Módulos disponibles: workspaces, ventana, reloj, bandeja, audio,
+# bateria, red, sesion, y los plugins que tengas activos.
+izquierda = ["workspaces", "ventana"]
+centro = ["reloj"]
+derecha = ["bandeja", "audio", "bateria", "sesion"]
+
+[lanzador]
+max_resultados = 8
+mostrar_iconos = true
+
+[notificaciones]
+posicion = "arriba-derecha"   # arriba-derecha | arriba-izquierda | abajo-derecha
+duracion = 5                  # segundos
+
+# Atajos de teclado (formato de Hyprland: "MODIFICADORES, TECLA")
+[atajos]
+lanzador = "SUPER, D"
+panel = "SUPER, A"
+sesion = "SUPER, ESCAPE"
+terminal = "SUPER, RETURN"
+archivos = "SUPER, E"
+
+[plugins]
+activos = []                  # p. ej. ["clima"]

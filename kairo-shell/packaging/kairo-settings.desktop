@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Kairo Ajustes
+Comment=Configura tu escritorio Kairo Shell
+Exec=kairo-settings
+Icon=preferences-desktop-theme
+Categories=Settings;DesktopSettings;
+Keywords=hyprland;tema;barra;fondo;kairo;

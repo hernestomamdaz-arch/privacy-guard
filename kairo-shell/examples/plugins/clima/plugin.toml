@@ -1,0 +1,6 @@
+nombre = "clima"
+descripcion = "Muestra la temperatura actual (wttr.in) en la barra"
+autor = "Comunidad Kairo"
+version = "0.1.0"
+lugar = "barra"
+archivo = "Widget.qml"
