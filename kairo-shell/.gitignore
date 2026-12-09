@@ -1,7 +1,0 @@
-# Compilados
-core/target/
-native/build/
-settings/bin/
-settings/obj/
-build/
-*.user
